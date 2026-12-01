@@ -118,9 +118,11 @@ def path():
 def conn():
     c = sqlite3.connect(path(), timeout=30)
     c.row_factory = sqlite3.Row
-    c.execute("PRAGMA journal_mode=WAL")
+    try:
+        c.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        pass
     return c
-
 
 def init():
     c = conn()
