@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card"><h3>Clients</h3>
+<table><tr><th>Business</th><th>Niche</th><th>Chats</th><th>Leads</th><th>Orders</th><th>Status</th><th>Client link</th></tr>
+{% for t in tenants %}<tr>
+<td><a href="/t/{{ t.id }}"><b>{{ t.name }}</b></a></td><td>{{ niches[t.niche].label if t.niche in niches else t.niche }}</td>
+<td>{{ t.chats }}</td><td>{{ t.leads }}</td><td>{{ t.orders }}</td>
+<td>{% if t.active %}<span class="pill paid">live</span>{% else %}<span class="pill">off</span>{% endif %}
+{% if not t.phone_number_id %}<span class="pill warm">no WhatsApp number</span>{% endif %}</td>
+<td class="mu">{{ base }}/c/{{ t.portal_token }}</td></tr>
+{% else %}<tr><td colspan="7" class="mu">No clients yet. Add your first below.</td></tr>{% endfor %}</table></div>
+<div class="card"><h3>Add a client</h3>
+<form method="post" action="/admin/tenants">
+<div class="row"><div><label>Business name</label><input name="name" required></div>
+<div><label>Niche</label><select name="niche">{% for k,n in niches.items() %}<option value="{{ k }}">{{ n.label }}</option>{% endfor %}</select></div></div>
+<div class="row"><div><label>City</label><input name="city" value="Lagos"></div>
+<div><label>Owner WhatsApp (for alerts, e.g. 2348012345678)</label><input name="owner_phone"></div></div>
+<div class="row"><div><label>WhatsApp Phone Number ID (from Meta, can add later)</label><input name="phone_number_id"></div>
+<div><label>Access token (optional if you set WA_TOKEN)</label><input name="wa_token"></div></div>
+<label><input type="checkbox" name="sample" value="1" checked style="width:auto"> Load sample catalog and FAQs for this niche</label><br><br>
+<button>Create client</button></form></div>
+{% endblock %}

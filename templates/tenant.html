@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block sub %}| {{ t.name }}{% endblock %}
+{% block body %}
+<div class="tabs">
+{% for k,l in [('overview','Overview'),('chats','Chats'),('leads','Leads'),('orders','Orders & bookings'),('catalog','Catalog'),('faqs','FAQs'),('settings','Settings')] %}
+<a class="{{ 'on' if tab==k else '' }}" href="/t/{{ t.id }}{{ '' if k=='overview' else '/'+k }}">{{ l }}</a>{% endfor %}
+</div>
+
+{% if tab=='overview' %}
+<div class="grid">{% for k,v in stats.items() %}<div class="card stat"><b>{{ v }}</b><span>{{ k }}</span></div>{% endfor %}</div>
+<div class="card"><h3>Recent alerts</h3>
+<table>{% for a in alerts %}<tr><td class="mu">{{ a.kind }}</td><td style="white-space:pre-line">{{ a.text }}</td>
+<td>{% if a.conv_id %}<a href="/t/{{ t.id }}/chat/{{ a.conv_id }}">open</a>{% endif %}</td></tr>
+{% else %}<tr><td class="mu">Nothing yet.</td></tr>{% endfor %}</table></div>
+
+{% elif tab=='catalog' %}
+<div class="card"><h3>Add item</h3>
+<form method="post" action="/t/{{ t.id }}/items"><div class="row"><div><label>Name</label><input name="name" required></div>
+<div><label>Price (naira, numbers only)</label><input name="price" inputmode="numeric"></div></div>
+<div class="row"><div><label>Category</label><input name="category"></div><div><label>Photo link (https image URL)</label><input name="image_url"></div></div>
+<label>Details (size, mileage, location, ingredients, turnaround...)</label><input name="description"><button>Add</button></form>
+<hr><form method="post" action="/t/{{ t.id }}/items/csv" enctype="multipart/form-data">
+<label>Bulk upload CSV with columns: name, price, category, description, image_url, in_stock</label>
+<input type="file" name="file" accept=".csv"><button class="ghost">Upload CSV</button></form></div>
+<div class="card"><table><tr><th>Item</th><th>Price</th><th>Details</th><th>Stock</th><th></th></tr>
+{% for i in items %}<tr><td><b>{{ i.name }}</b><br><span class="mu">{{ i.category }}</span></td>
+<td>{{ "{:,}".format(i.price) }}</td><td class="mu">{{ i.description }}{% if i.image_url %}<br>photo set{% endif %}</td>
+<td><form class="inline" method="post" action="/t/{{ t.id }}/items/{{ i.id }}/toggle"><button class="ghost">{{ 'In stock' if i.in_stock else 'SOLD OUT' }}</button></form></td>
+<td><form class="inline" method="post" action="/t/{{ t.id }}/items/{{ i.id }}/delete" onsubmit="return confirm('Delete?')"><button class="red">x</button></form></td></tr>
+{% else %}<tr><td class="mu">No items yet.</td></tr>{% endfor %}</table></div>
+
+{% elif tab=='faqs' %}
+<div class="card"><h3>Add FAQ</h3><form method="post" action="/t/{{ t.id }}/faqs">
+<label>Question</label><input name="question" required><label>Answer</label><textarea name="answer" rows="2" required></textarea><button>Add</button></form></div>
+<div class="card"><table>{% for f in faqs %}<tr><td><b>{{ f.question }}</b><br>{{ f.answer }}</td>
+<td><form method="post" action="/t/{{ t.id }}/faqs/{{ f.id }}/delete"><button class="red">x</button></form></td></tr>{% else %}<tr><td class="mu">No FAQs yet.</td></tr>{% endfor %}</table></div>
+
+{% elif tab=='leads' %}
+<div class="card"><a class="btn" href="/t/{{ t.id }}/export.csv">Export CSV</a><br><br>
+<table><tr><th>Lead</th><th>Wants</th><th>Budget</th><th>When</th><th>Score</th></tr>
+{% for l in leads %}<tr><td><b>{{ l.name or '-' }}</b><br><a href="https://wa.me/{{ l.phone }}">{{ l.phone }}</a></td><td>{{ l.interest }}<br><span class="mu">{{ l.notes }}</span></td>
+<td>{{ l.budget }}</td><td>{{ l.timeline }}</td><td><span class="pill {{ l.score }}">{{ l.score }}</span></td></tr>
+{% else %}<tr><td class="mu">No leads yet.</td></tr>{% endfor %}</table></div>
+
+{% elif tab=='orders' %}
+<div class="card"><h3>Orders</h3><table><tr><th>#</th><th>Items</th><th>Total</th><th>Due</th><th>Address</th><th>Status</th></tr>
+{% for o in orders %}<tr><td>{{ o.id }}</td><td>{% for l in loads(o.items_json) %}{{ l.qty }} x {{ l.name }}<br>{% endfor %}<span class="mu">{{ o.customer_name }}</span></td>
+<td>{{ "{:,}".format(o.total) }}</td><td>{{ "{:,}".format(o.amount_due) }}</td><td class="mu">{{ o.address }} {{ o.zone }}</td>
+<td><span class="pill {{ 'paid' if o.status in ('paid','confirmed_cod') else 'warm' }}">{{ o.status.replace('_',' ') }}</span></td></tr>
+{% else %}<tr><td class="mu">No orders yet.</td></tr>{% endfor %}</table></div>
+<div class="card"><h3>Bookings</h3><table><tr><th>Customer</th><th>When</th><th>For</th></tr>
+{% for b in bookings %}<tr><td>{{ b.customer_name }}</td><td>{{ b.when_text }}</td><td>{{ b.purpose }}</td></tr>
+{% else %}<tr><td class="mu">No bookings yet.</td></tr>{% endfor %}</table></div>
+
+{% elif tab=='chats' and conv is defined %}
+<div class="card"><a href="/t/{{ t.id }}/chats">&larr; All chats</a>
+<h3>{{ conv.name or conv.phone }} <span class="mu">{{ conv.phone }}</span></h3>
+{% if conv.human_until > now %}<span class="pill warm">Bot paused (you are handling this chat)</span>
+<form class="inline" method="post" action="/t/{{ t.id }}/chat/{{ conv.id }}/resume"><button class="ghost">Resume bot</button></form>
+{% else %}<span class="pill paid">Bot active</span>
+<form class="inline" method="post" action="/t/{{ t.id }}/chat/{{ conv.id }}/pause"><button class="ghost">Take over</button></form>{% endif %}
+<div style="margin:12px 0">{% for m in msgs %}<div class="msg {{ 'u' if m.role=='user' else ('o' if m.role=='owner' else 'a') }}">{{ m.content }}</div>{% endfor %}</div>
+<form method="post" action="/t/{{ t.id }}/chat/{{ conv.id }}/reply"><textarea name="text" rows="2" placeholder="Reply as the business (pauses the bot for 3 hours)"></textarea><button>Send on WhatsApp</button></form>
+<p class="mu">WhatsApp only allows free-form replies within 24 hours of the customer's last message.</p></div>
+
+{% elif tab=='chats' %}
+<div class="card"><table><tr><th>Customer</th><th>Last message</th><th>Bot</th></tr>
+{% for c in chats %}<tr><td><a href="/t/{{ t.id }}/chat/{{ c.id }}"><b>{{ c.name or c.phone }}</b></a><br><span class="mu">{{ c.phone }}</span></td>
+<td class="mu">{{ (c.last or '')[:90] }}</td><td>{% if c.human_until > now %}<span class="pill warm">paused</span>{% else %}<span class="pill paid">on</span>{% endif %}</td></tr>
+{% else %}<tr><td class="mu">No chats yet.</td></tr>{% endfor %}</table></div>
+
+{% elif tab=='settings' %}
+<form method="post" action="/t/{{ t.id }}/settings">
+<div class="card"><h3>Business info (the bot uses this)</h3>
+<div class="row"><div><label>City</label><input name="city" value="{{ s.city }}"></div><div><label>Opening hours</label><input name="hours" value="{{ s.hours }}"></div></div>
+<label>Address</label><input name="address" value="{{ s.address }}">
+<label>Tone</label><input name="tone" value="{{ s.tone }}">
+<label>Your WhatsApp number for alerts (e.g. 2348012345678)</label><input name="owner_phone" value="{{ t.owner_phone }}"></div>
+<div class="card"><h3>Selling</h3>
+<label><input type="checkbox" name="orders_enabled" style="width:auto" {{ 'checked' if s.orders_enabled }}> Take orders and payments</label><br>
+<label><input type="checkbox" name="bookings_enabled" style="width:auto" {{ 'checked' if s.bookings_enabled }}> Book viewings, fittings, inspections</label><br>
+<label><input type="checkbox" name="pay_on_delivery" style="width:auto" {{ 'checked' if s.pay_on_delivery }}> Allow pay on delivery</label><br><br>
+<div class="row"><div><label>Deposit % (100 = full payment)</label><input name="deposit_pct" value="{{ s.deposit_pct }}"></div>
+<div><label>Hours the bot stays paused after a handoff</label><input name="handoff_hours" value="{{ s.handoff_hours }}"></div></div>
+<label>Delivery zones, one per line as Name=Fee (leave empty if not delivering)</label><textarea name="zones" rows="4">{{ zones }}</textarea>
+<label>Bank transfer details (used if no Paystack key)</label><textarea name="payment_info" rows="2">{{ s.payment_info }}</textarea>
+<label>Paystack SECRET key of the business (leave blank to keep current{{ '; one is saved' if s.paystack_secret }})</label><input name="paystack_secret" type="password" autocomplete="off"></div>
+<div class="card"><h3>Follow-ups</h3>
+<div class="row"><div><label>Follow up quiet leads after (hours)</label><input name="followup_after_hours" value="{{ s.followup_after_hours }}"></div>
+<div><label>Approved template name (for follow-ups after 24h, optional)</label><input name="followup_template" value="{{ s.followup_template }}"></div></div>
+<label>Follow-up message ({name} and {interest} are filled in)</label><textarea name="followup_text" rows="2">{{ s.followup_text }}</textarea></div>
+{% if admin %}<div class="card"><h3>Connection (admin only)</h3>
+<div class="row"><div><label>Business name</label><input name="name" value="{{ t.name }}"></div><div><label>WhatsApp Phone Number ID</label><input name="phone_number_id" value="{{ t.phone_number_id or '' }}"></div></div>
+<label>Client-specific AI instructions (services, special rules)</label><textarea name="extra_instructions" rows="6">{{ s.extra_instructions }}</textarea>
+<label>Access token (blank keeps current)</label><input name="wa_token" type="password" autocomplete="off">
+<label><input type="checkbox" name="active" style="width:auto" {{ 'checked' if t.active }}> Bot live</label>
+<p class="mu">Webhook URL for Meta: {{ base }}/webhook<br>Paystack webhook URL (in the client's Paystack dashboard): {{ base }}/paystack/{{ t.id }}<br>Client portal link: {{ base }}/c/{{ t.portal_token }}</p></div>{% endif %}
+<button>Save settings</button></form>
+{% endif %}
+{% endblock %}
